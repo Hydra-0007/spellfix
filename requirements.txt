@@ -1,0 +1,4 @@
+symspellpy>=6.7
+pynput>=1.7
+pystray>=0.19
+pillow>=9.0
