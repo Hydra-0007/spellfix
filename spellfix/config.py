@@ -20,6 +20,12 @@ APP_NAME = "SpellFix"
 DEFAULT_CONFIG: Dict = {
     # Master on/off. The tray icon toggles this at runtime.
     "enabled": True,
+    # How corrections are delivered:
+    #   "suggest" -> leave your text alone, just notify you of the right word
+    #                (apply it with the accept hotkey if you want). Default.
+    #   "auto"    -> replace the typo automatically as you type.
+    # Switch any time from the tray menu.
+    "mode": "suggest",
     # Characters that, when typed, trigger a check of the word just finished.
     # Space is always a terminator in addition to these.
     "terminators": ".,!?;:",
@@ -33,8 +39,12 @@ DEFAULT_CONFIG: Dict = {
     # correction is paused for that app. Great for games, terminals, IDEs.
     "disabled_apps": [],
     # Global hotkeys (pynput syntax).
-    "hotkey_toggle": "<ctrl>+<alt>+p",
-    "hotkey_undo": "<ctrl>+<alt>+z",
+    "hotkey_toggle": "<ctrl>+<alt>+p",   # pause / resume
+    "hotkey_undo": "<ctrl>+<alt>+z",     # undo the last auto-fix
+    # Accept the current suggestion (suggest mode). A function-key combo is
+    # used on purpose: it never inserts a character or moves the caret, so the
+    # fix lands exactly where your word is.
+    "hotkey_accept": "<ctrl>+<alt>+<f8>",
     # Confidence thresholds (see CorrectorConfig for meaning).
     "min_word_length": 3,
     "long_word_length": 7,

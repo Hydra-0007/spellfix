@@ -33,6 +33,7 @@ def main() -> None:
     tray = Tray(listener)
     listener.on_state_change = tray.on_state_change
     listener.on_correction = tray.on_correction
+    listener.on_suggestion = tray.on_suggestion
 
     listener.start()
     try:

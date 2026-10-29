@@ -49,12 +49,25 @@ class Tray:
     def _build(self) -> None:
         menu = pystray.Menu(
             pystray.MenuItem(
-                "Correcting",
+                "On",
                 self._on_toggle,
                 checked=lambda item: self.listener.enabled,
             ),
-            pystray.MenuItem("Undo last correction", self._on_undo),
             pystray.Menu.SEPARATOR,
+            pystray.MenuItem(
+                "Suggest only (just tell me)",
+                self._on_mode_suggest,
+                checked=lambda item: self.listener.mode == "suggest",
+                radio=True,
+            ),
+            pystray.MenuItem(
+                "Auto-correct (fix it for me)",
+                self._on_mode_auto,
+                checked=lambda item: self.listener.mode == "auto",
+                radio=True,
+            ),
+            pystray.Menu.SEPARATOR,
+            pystray.MenuItem("Undo last fix", self._on_undo),
             pystray.MenuItem("Open settings folder", self._on_open_folder),
             pystray.MenuItem("Quit", self._on_quit),
         )
@@ -72,6 +85,12 @@ class Tray:
 
     def _on_undo(self, icon, item) -> None:
         self.listener.undo_last()
+
+    def _on_mode_suggest(self, icon, item) -> None:
+        self.listener.set_mode("suggest")
+
+    def _on_mode_auto(self, icon, item) -> None:
+        self.listener.set_mode("auto")
 
     def _on_open_folder(self, icon, item) -> None:
         path = str(cfg.get_config_dir())
@@ -101,6 +120,18 @@ class Tray:
         if self.icon is not None:
             try:
                 self.icon.notify(f"{original} → {corrected}", cfg.APP_NAME)
+            except Exception:
+                pass
+
+    def on_suggestion(self, original: str, corrected: str) -> None:
+        """Suggest mode: pop a notification instead of editing the text."""
+        if self.icon is not None:
+            self.icon.title = f"{cfg.APP_NAME}: {original} \u2192 {corrected}?"
+            try:
+                self.icon.notify(
+                    f"{original}  \u2192  {corrected}",
+                    f"{cfg.APP_NAME}: did you mean?",
+                )
             except Exception:
                 pass
 

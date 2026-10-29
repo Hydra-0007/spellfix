@@ -1,14 +1,21 @@
 # SpellFix
 
-A lightweight **background spell-corrector for Windows**. It quietly watches
-what you type in *any* app — Chrome, WhatsApp, Word, Notepad, Slack — and when
-you finish a word with a space or punctuation, it fixes obvious typos
-automatically. Like the autocorrect on your phone, but for your whole laptop.
+A lightweight **background spell-checker for Windows**. It quietly watches what
+you type in *any* app — Chrome, WhatsApp, Word, Notepad, Slack — and when you
+finish a word with a space or punctuation, it spots obvious typos and tells you
+the right spelling. Like the autocorrect on your phone, but for your whole
+laptop — and you decide how much it does.
 
 ```
 You type:   i wnat to fix my speeling mistak
-You get:    i want to fix my spelling mistake
+It tells:   speeling → spelling?     mistak → mistake?
 ```
+
+It can work in **two ways** (switch any time from the tray icon):
+
+- 🟡 **Suggest only** *(default)* — never changes your text, just shows a small
+  popup with the correct word. You stay in full control.
+- 🟢 **Auto-correct** — fixes the typo for you as you type.
 
 It lives as a small icon in your system tray. No window, no clutter.
 
@@ -17,12 +24,14 @@ It lives as a small icon in your system tray. No window, no clutter.
 ## Features
 
 - **Works everywhere** you type, not just in one app.
+- **Two modes** — *suggest only* (just tell me) or *auto-correct* (fix it).
+  Toggle live from the tray icon.
 - **Fast & offline** — uses a local 82,000-word frequency dictionary
   ([SymSpell](https://github.com/wolfgarbe/SymSpell)). Nothing is sent to the
   internet.
 - **Keeps your capitalisation** — `Teh → The`, `TEH → THE`.
-- **Undo** a wrong fix instantly with `Ctrl+Alt+Z` (and that word is then left
-  alone for the rest of the session).
+- **Accept a suggestion** with `Ctrl+Alt+F8`, or **undo** an auto-fix with
+  `Ctrl+Alt+Z` (the word is then left alone for the rest of the session).
 - **Personal dictionary** — names, slang and short forms you add are never
   changed.
 - **Leaves risky things alone** — numbers, `code123`, URLs, emails,
@@ -72,10 +81,21 @@ Prefer a single file you can double-click, with no Python install?
 
 ## How to use it
 
+Right-click the tray icon to choose how it behaves:
+
+- **Suggest only (just tell me)** — *default.* When you mistype a word, a small
+  popup shows the right spelling (e.g. `speeling → spelling?`). Your text is
+  **not** changed. If you want to apply that suggestion, press **`Ctrl+Alt+F8`**
+  right after. Otherwise just keep typing and it disappears.
+- **Auto-correct (fix it for me)** — the typo is replaced automatically as you
+  type. Made a wrong fix? Press **`Ctrl+Alt+Z`** to undo and protect that word.
+
 | Action | How |
 |---|---|
-| Pause / resume | `Ctrl+Alt+P`, or tray menu → **Correcting** |
-| Undo the last fix | `Ctrl+Alt+Z` |
+| Switch suggest ↔ auto | Tray menu → pick a mode |
+| Accept the shown suggestion | `Ctrl+Alt+F8` (suggest mode) |
+| Undo the last auto-fix | `Ctrl+Alt+Z` (auto mode) |
+| Pause / resume everything | `Ctrl+Alt+P`, or tray menu → **On** |
 | Open your settings folder | Tray menu → **Open settings folder** |
 | Quit | Tray menu → **Quit** |
 
@@ -93,12 +113,14 @@ folder* takes you there). Two files:
 ```json
 {
   "enabled": true,
+  "mode": "suggest",
   "terminators": ".,!?;:",
   "correct_on_enter": false,
   "inject_delay": 0.02,
   "disabled_apps": ["code.exe", "game", "terminal"],
   "hotkey_toggle": "<ctrl>+<alt>+p",
   "hotkey_undo": "<ctrl>+<alt>+z",
+  "hotkey_accept": "<ctrl>+<alt>+<f8>",
   "min_word_length": 3,
   "long_word_length": 7,
   "max_edit_distance": 2,
@@ -108,6 +130,8 @@ folder* takes you there). Two files:
 
 | Key | What it does |
 |---|---|
+| `mode` | `"suggest"` (just tell me) or `"auto"` (fix it). Also switchable from the tray. |
+| `hotkey_accept` | Key to apply the shown suggestion in suggest mode. |
 | `terminators` | Punctuation that triggers a check (space always does). |
 | `correct_on_enter` | Fix the word when you press Enter. Off by default so it never changes a chat message as you send it. |
 | `inject_delay` | Tiny pause before rewriting. If a fix ever eats a neighbouring letter, raise to `0.03`–`0.05`. |
@@ -133,7 +157,8 @@ pls
 
 ## How it decides what to fix
 
-It only rewrites a word when it is reasonably confident:
+It only flags a word (or fixes it, in auto mode) when it is reasonably
+confident:
 
 1. The token must be plain letters (optionally with an apostrophe). Anything
    with a digit, `@`, `/`, etc. is skipped → URLs, emails and `abc123` are safe.
@@ -151,10 +176,10 @@ remembers your choice.
 ## Limitations (please read)
 
 - **Password fields:** Windows does not let apps reliably tell that a box is a
-  password field, so SpellFix cannot auto-detect them. In practice password
-  boxes rarely end a word with space/punctuation, so they’re rarely touched —
-  but if you’re worried, **pause with `Ctrl+Alt+P`** before typing secrets, or
-  add the app to `disabled_apps`.
+  password field, so SpellFix cannot auto-detect them. In the default
+  **suggest** mode this is a non-issue — your text is never edited, at most a
+  popup appears. In **auto** mode, if you’re worried, **pause with
+  `Ctrl+Alt+P`** before typing secrets, or add the app to `disabled_apps`.
 - **Antivirus / SmartScreen warning:** because it watches the keyboard, your
   antivirus or Windows SmartScreen may warn the first time (especially the
   `.exe`). This is expected for this kind of tool. All the source is here for

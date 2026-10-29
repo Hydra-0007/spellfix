@@ -114,6 +114,7 @@ from spellfix.corrector import Corrector  # noqa: E402
 def make_listener(**overrides):
     config = {
         "enabled": True,
+        "mode": "auto",  # harness defaults to auto; suggest tests override
         "terminators": ".,!?;:",
         "correct_on_enter": False,
         "inject_delay": 0.0,  # no waiting in tests
@@ -121,6 +122,9 @@ def make_listener(**overrides):
     }
     config.update(overrides)
     listener = L.SpellFixListener(Corrector(user_words={"kiro"}), config)
+    # Record suggestions so suggest-mode tests can assert on them.
+    listener._test_suggestions = []
+    listener.on_suggestion = lambda o, c: listener._test_suggestions.append((o, c))
     Controller.app = []  # fresh focused field
     return listener
 
@@ -240,3 +244,55 @@ def test_disabled_app_by_window_title(monkeypatch):
     monkeypatch.setattr(L, "_foreground_window_title", lambda: "Untitled - Notepad")
     type_text(lst, "teh ")
     assert field_text() == "teh "
+
+
+# ---------------------------------------------------------------------------
+# Suggest mode: never change the text, just report the right word.
+# ---------------------------------------------------------------------------
+def test_suggest_mode_leaves_text_unchanged():
+    lst = make_listener(mode="suggest")
+    type_text(lst, "teh ")
+    assert field_text() == "teh "                      # text NOT modified
+    assert lst._test_suggestions == [("teh", "the")]   # but we were told
+
+
+def test_suggest_mode_no_suggestion_for_correct_word():
+    lst = make_listener(mode="suggest")
+    type_text(lst, "the ")
+    assert field_text() == "the "
+    assert lst._test_suggestions == []
+
+
+def test_accept_applies_pending_suggestion():
+    lst = make_listener(mode="suggest")
+    type_text(lst, "teh ")
+    assert field_text() == "teh "        # still untouched before accepting
+    lst.accept_suggestion()
+    assert field_text() == "the "        # now applied on demand
+
+
+def test_typing_after_suggestion_cancels_accept():
+    lst = make_listener(mode="suggest")
+    type_text(lst, "teh ")
+    type_text(lst, "x")                  # user moved on to a new word
+    lst.accept_suggestion()              # must be a no-op now
+    assert field_text() == "teh x"
+
+
+def test_click_cancels_pending_suggestion():
+    lst = make_listener(mode="suggest")
+    type_text(lst, "teh ")
+    lst._on_click(0, 0, "left", True)    # a click moves the caret elsewhere
+    lst.accept_suggestion()
+    assert field_text() == "teh "        # nothing applied
+
+
+def test_set_mode_switches_behaviour(monkeypatch):
+    import spellfix.config as C
+    monkeypatch.setattr(C, "save_config", lambda cfg: None)  # don't touch disk
+    lst = make_listener(mode="suggest")
+    assert lst.mode == "suggest"
+    lst.set_mode("auto")
+    assert lst.mode == "auto"
+    type_text(lst, "teh ")
+    assert field_text() == "the "        # auto-fix active after switch

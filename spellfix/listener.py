@@ -2,8 +2,13 @@
 
 Watches what you type (without blocking it), keeps track of the word you are
 currently typing, and when you finish a word with space or punctuation it asks
-the Corrector whether to rewrite it. Rewriting is done by sending backspaces
-and re-typing via a controller.
+the Corrector whether it is a typo.
+
+Two modes:
+
+* **auto**    — replace the typo immediately (backspace + retype).
+* **suggest** — leave your text untouched and just notify you of the right
+  word. You can then apply it with the accept hotkey, or ignore it.
 
 Design notes / why it is built this way:
 
@@ -55,13 +60,18 @@ class SpellFixListener:
         config: Dict,
         on_state_change: Optional[Callable[[bool], None]] = None,
         on_correction: Optional[Callable[[str, str], None]] = None,
+        on_suggestion: Optional[Callable[[str, str], None]] = None,
     ) -> None:
         self.corrector = corrector
         self.config = config
         self.on_state_change = on_state_change
         self.on_correction = on_correction
+        self.on_suggestion = on_suggestion
 
         self._enabled: bool = bool(config.get("enabled", True))
+        # "auto"    -> replace the typo automatically (the original behaviour)
+        # "suggest" -> leave the text alone, just tell the user the right word
+        self._mode: str = "auto" if str(config.get("mode", "suggest")).lower() == "auto" else "suggest"
         self._terminators = set(config.get("terminators", ".,!?;:"))
         self._correct_on_enter = bool(config.get("correct_on_enter", False))
         self._inject_delay = float(config.get("inject_delay", 0.02))
@@ -75,12 +85,17 @@ class SpellFixListener:
         self._alt = False
         self._cmd = False
 
-        # (original, corrected, terminator) for the most recent fix, or None.
+        # (original, corrected, terminator) for the most recent AUTO fix (undo).
         self._last_correction: Optional[tuple] = None
+        # (original, corrected, terminator) for the most recent SUGGESTION, so
+        # the user can accept it with a hotkey. Invalidated as soon as they type
+        # again, click the mouse, or move the caret.
+        self._pending_suggestion: Optional[tuple] = None
 
         self._controller = keyboard.Controller()
         self._listener: Optional[keyboard.Listener] = None
         self._hotkeys: Optional[keyboard.GlobalHotKeys] = None
+        self._mouse = None
 
     # -- lifecycle -----------------------------------------------------------
 
@@ -93,10 +108,13 @@ class SpellFixListener:
         hotkeys = {}
         toggle = self.config.get("hotkey_toggle")
         undo = self.config.get("hotkey_undo")
+        accept = self.config.get("hotkey_accept")
         if toggle:
             hotkeys[toggle] = self.toggle_enabled
         if undo:
             hotkeys[undo] = self.undo_last
+        if accept:
+            hotkeys[accept] = self.accept_suggestion
         if hotkeys:
             try:
                 self._hotkeys = keyboard.GlobalHotKeys(hotkeys)
@@ -104,11 +122,30 @@ class SpellFixListener:
             except Exception:
                 self._hotkeys = None
 
+        # A mouse click moves the caret, so any pending suggestion/undo is no
+        # longer safe to apply. Listen for clicks to invalidate it. Imported
+        # lazily so the module stays importable where mouse support is absent.
+        try:
+            from pynput import mouse
+
+            self._mouse = mouse.Listener(on_click=self._on_click)
+            self._mouse.start()
+        except Exception:
+            self._mouse = None
+
+    def _on_click(self, x, y, button, pressed) -> None:
+        if pressed:
+            self._pending_suggestion = None
+            self._last_correction = None
+            self._reset_buffer()
+
     def stop(self) -> None:
         if self._listener is not None:
             self._listener.stop()
         if self._hotkeys is not None:
             self._hotkeys.stop()
+        if self._mouse is not None:
+            self._mouse.stop()
 
     def join(self) -> None:
         if self._listener is not None:
@@ -128,6 +165,26 @@ class SpellFixListener:
 
     def toggle_enabled(self) -> None:
         self.set_enabled(not self._enabled)
+
+    @property
+    def mode(self) -> str:
+        return self._mode
+
+    def set_mode(self, mode: str) -> None:
+        """Switch between 'auto' (replace) and 'suggest' (notify only)."""
+        self._mode = "auto" if str(mode).lower() == "auto" else "suggest"
+        self._pending_suggestion = None
+        self.config["mode"] = self._mode
+        # Persist the choice so it sticks after a restart.
+        try:
+            from . import config as _cfg
+
+            _cfg.save_config(self.config)
+        except Exception:
+            pass
+
+    def toggle_mode(self) -> None:
+        self.set_mode("suggest" if self._mode == "auto" else "auto")
 
     # -- the typing loop -----------------------------------------------------
 
@@ -180,6 +237,7 @@ class SpellFixListener:
             if self._buffer:
                 self._buffer.pop()
             self._last_correction = None
+            self._pending_suggestion = None
             return
         if key in (
             keyboard.Key.tab,
@@ -209,8 +267,9 @@ class SpellFixListener:
             self._reset_buffer()
             return
 
-        # A new keystroke invalidates any pending undo.
+        # A new keystroke invalidates any pending undo or unaccepted suggestion.
         self._last_correction = None
+        self._pending_suggestion = None
 
         if ch == " " or ch in self._terminators:
             self._handle_terminator(ch)
@@ -235,8 +294,35 @@ class SpellFixListener:
             return
 
         correction = self.corrector.correct(word)
-        if correction and correction != word:
+        if not correction or correction == word:
+            return
+
+        if self._mode == "auto":
             self._apply_correction(word, correction, term_char)
+        else:
+            self._suggest(word, correction, term_char)
+
+    def _suggest(self, word: str, correction: str, term_char: str) -> None:
+        """Suggest mode: don't touch the text, just tell the user the fix.
+
+        The suggestion is remembered so it can be applied with the accept
+        hotkey, but only until the user types again / clicks / moves the caret.
+        """
+        self._pending_suggestion = (word, correction, term_char)
+        if self.on_suggestion:
+            try:
+                self.on_suggestion(word, correction)
+            except Exception:
+                pass
+
+    def accept_suggestion(self) -> None:
+        """Apply the most recent suggestion (if still valid) via the accept key."""
+        pending = self._pending_suggestion
+        self._pending_suggestion = None
+        if not pending:
+            return
+        word, correction, term_char = pending
+        self._apply_correction(word, correction, term_char)
 
     def _apply_correction(self, word: str, correction: str, term_char: str) -> None:
         with self._lock:
