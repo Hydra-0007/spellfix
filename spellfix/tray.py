@@ -49,7 +49,8 @@ class Tray:
     def _build(self) -> None:
         menu = pystray.Menu(
             pystray.MenuItem(
-                "On",
+                # Unticking this pauses everything (same as Ctrl+Alt+P).
+                "On  (uncheck to pause)",
                 self._on_toggle,
                 checked=lambda item: self.listener.enabled,
             ),
@@ -114,7 +115,18 @@ class Tray:
     def on_state_change(self, enabled: bool) -> None:
         if self.icon is not None:
             self.icon.icon = _make_image(enabled)
-            self.icon.title = f"{cfg.APP_NAME} — {'on' if enabled else 'paused'}"
+            state = f"{self.listener.mode} mode" if enabled else "PAUSED"
+            self.icon.title = f"{cfg.APP_NAME} — {state}"
+            # Confirm the change visibly: the tray icon is easy to miss.
+            try:
+                self.icon.notify(
+                    "Paused. Press Ctrl+Alt+P to resume."
+                    if not enabled
+                    else "Resumed — checking your spelling again.",
+                    cfg.APP_NAME,
+                )
+            except Exception:
+                pass
 
     def on_correction(self, original: str, corrected: str) -> None:
         if self.icon is not None:

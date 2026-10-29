@@ -160,6 +160,10 @@ class SpellFixListener:
     def set_enabled(self, value: bool) -> None:
         self._enabled = bool(value)
         self._reset_buffer()
+        self._pending_suggestion = None
+        self._last_correction = None
+        self.config["enabled"] = self._enabled
+        self._persist()
         if self.on_state_change:
             self.on_state_change(self._enabled)
 
@@ -175,7 +179,14 @@ class SpellFixListener:
         self._mode = "auto" if str(mode).lower() == "auto" else "suggest"
         self._pending_suggestion = None
         self.config["mode"] = self._mode
-        # Persist the choice so it sticks after a restart.
+        self._persist()
+
+    def _persist(self) -> None:
+        """Save the current settings so choices survive a restart.
+
+        Never allowed to break the app: a read-only disk or missing folder just
+        means the setting applies for this session only.
+        """
         try:
             from . import config as _cfg
 

@@ -296,3 +296,31 @@ def test_set_mode_switches_behaviour(monkeypatch):
     assert lst.mode == "auto"
     type_text(lst, "teh ")
     assert field_text() == "the "        # auto-fix active after switch
+
+
+# ---------------------------------------------------------------------------
+# Pause behaviour
+# ---------------------------------------------------------------------------
+def test_pause_persists_to_config():
+    lst = make_listener(mode="auto")
+    lst.set_enabled(False)
+    # The choice is written into the config dict that gets saved to disk,
+    # so SpellFix is still paused after a restart.
+    assert lst.config["enabled"] is False
+    lst.set_enabled(True)
+    assert lst.config["enabled"] is True
+
+
+def test_mode_persists_to_config():
+    lst = make_listener(mode="suggest")
+    lst.set_mode("auto")
+    assert lst.config["mode"] == "auto"
+
+
+def test_pause_clears_pending_suggestion():
+    lst = make_listener(mode="suggest")
+    type_text(lst, "teh ")
+    lst.set_enabled(False)          # pause
+    lst.set_enabled(True)           # resume
+    lst.accept_suggestion()         # stale suggestion must not apply
+    assert field_text() == "teh "

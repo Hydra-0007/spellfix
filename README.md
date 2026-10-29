@@ -36,9 +36,11 @@ It lives as a small icon in your system tray. No window, no clutter.
   changed.
 - **Leaves risky things alone** — numbers, `code123`, URLs, emails,
   contractions and very short words are never touched.
-- **Pause anytime** with `Ctrl+Alt+P` or from the tray menu.
+- **Pause anytime** with `Ctrl+Alt+P` or from the tray menu — and it stays
+  paused until you say otherwise.
 - **Per-app disable** — turn it off automatically in games, terminals or your
   code editor.
+- **Clean uninstall** — one script removes everything, no leftovers.
 
 ## Privacy
 
@@ -57,7 +59,8 @@ This tool can see your keystrokes, so it is built to be trustworthy:
    [official site](https://www.python.org/downloads/windows/).
    During setup, tick **“Add python.exe to PATH.”**
 2. Download this project (green **Code → Download ZIP** button) and unzip it.
-3. Double-click **`run.bat`**.
+3. Double-click **`run.bat`** to just try it now, or **`install.bat`** to also
+   have it start automatically every time you log in.
    The first run creates a private environment and installs the libraries
    (takes a minute). After that it starts instantly.
 4. Look for the **green “A” icon** in your system tray (bottom-right, near the
@@ -73,9 +76,52 @@ Prefer a single file you can double-click, with no Python install?
 
 ## Start automatically when you log in
 
-- Press `Win + R`, type `shell:startup`, press Enter.
-- Put a **shortcut** to `run.bat` (or to `dist\SpellFix.exe`) in that folder.
-- SpellFix will now start quietly every time you log in.
+Just double-click **`install.bat`**. It sets everything up, adds SpellFix to
+your Windows startup, and launches it. From then on it starts quietly each time
+you log in.
+
+*(Prefer to do it by hand? Press `Win + R`, type `shell:startup`, press Enter,
+and drop a shortcut to `run.bat` in that folder.)*
+
+---
+
+## Pause it
+
+Three ways, pick whichever is handy:
+
+| How | What happens |
+|---|---|
+| Press **`Ctrl+Alt+P`** | Pauses instantly, anywhere. Press again to resume. |
+| Tray icon → untick **On** | Same thing, from the menu. |
+| Tray icon → **Quit** | Closes it completely until you start it again. |
+
+While paused the icon turns **grey** and nothing you type is checked at all.
+Your choice is remembered, so if you pause and restart your PC it stays paused
+until you turn it back on.
+
+> Handy for games, screen sharing, or typing passwords.
+
+---
+
+## Uninstall it
+
+Double-click **`uninstall.bat`**. It will:
+
+1. Stop SpellFix if it's running (the tray icon disappears).
+2. Remove it from Windows startup, so it won't come back.
+3. Ask whether to delete your settings and personal word list — say **no** to
+   keep them for next time.
+4. Delete the installed libraries and build files.
+
+Then just delete the project folder itself, and it's completely gone.
+
+**Nothing is left behind.** SpellFix never writes to the Windows registry or to
+system folders — it only ever touches its own folder, its settings folder
+(`%APPDATA%\SpellFix`), and the one startup shortcut.
+
+*Removing it fully by hand instead:* right-click the tray icon → **Quit**, then
+delete the startup shortcut (`Win+R` → `shell:startup`), the settings folder
+(`Win+R` → `%APPDATA%\SpellFix`), and the project folder.
 
 ---
 
@@ -95,9 +141,10 @@ Right-click the tray icon to choose how it behaves:
 | Switch suggest ↔ auto | Tray menu → pick a mode |
 | Accept the shown suggestion | `Ctrl+Alt+F8` (suggest mode) |
 | Undo the last auto-fix | `Ctrl+Alt+Z` (auto mode) |
-| Pause / resume everything | `Ctrl+Alt+P`, or tray menu → **On** |
+| Pause / resume everything | `Ctrl+Alt+P`, or tray menu → untick **On** |
 | Open your settings folder | Tray menu → **Open settings folder** |
-| Quit | Tray menu → **Quit** |
+| Quit completely | Tray menu → **Quit** |
+| Uninstall | Run **`uninstall.bat`** |
 
 The tray icon is **green when on** and **grey when paused**.
 
@@ -214,8 +261,12 @@ spellfix/
   app.py         # wires everything together
 tests/
   test_corrector.py
-main.py          # entry point (used by run.bat and build.bat)
-run.bat          # set up + run in background
+tests/
+  conftest.py      # redirects settings to a temp dir during tests
+main.py          # entry point (used by the .bat files)
+run.bat          # set up + run once, now
+install.bat      # set up + run at every login
+uninstall.bat    # stop it, remove from startup, clean up
 build.bat        # build a standalone SpellFix.exe
 ```
 
