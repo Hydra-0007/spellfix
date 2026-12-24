@@ -272,4 +272,4 @@ build.bat        # build a standalone SpellFix.exe
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+All rights reserved. See [LICENSE](LICENSE).
